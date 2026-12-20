@@ -52,10 +52,15 @@ export type HideOpts = {
    * should be remembered as `open = false`. `false` for a close the client
    * did not ask for -- a narrow-screen drawer dismissing itself after a
    * selection -- which must not opt the client out of a configured `open`.
-   * Defaults to `true`.
+   * Defaults to `true`, except for a left or right drawer on a narrow screen:
+   * there every close is a dismissal, and the side keeps its reopen button.
    */
   recordIntent?: boolean;
-  /** Whether a view displaced from this slot should return. Defaults to true. */
+  /**
+   * Whether a view displaced from this slot should return. Defaults to true,
+   * except for a left or right drawer on a narrow screen, where bringing
+   * another drawer back would cover the page the user just went back to.
+   */
   restoreDisplaced?: boolean;
 };
 
@@ -272,6 +277,18 @@ export function createPanelLifecycle(config: PanelLifecycleConfig) {
     ) {
       return;
     }
+    // On a narrow screen a side panel is a drawer, and the top bar's dock
+    // button is the only way back to it. Closing the drawer (its X, Escape,
+    // the toggle command) dismisses it, so by default it keeps that button and
+    // the saved occupant. Callers that really retire the view, such as moving
+    // it to another dock, pass `recordIntent: true` explicitly.
+    if ((slot === "lhs" || slot === "rhs") && isNarrowScreen()) {
+      opts = {
+        ...opts,
+        recordIntent: opts?.recordIntent ?? false,
+        restoreDisplaced: opts?.restoreDisplaced ?? false,
+      };
+    }
     slotInvalidatedAt.set(slot, ++invalidationToken);
     visibleDockView.delete(slot);
     pendingActivation.delete(slot);
@@ -384,7 +401,10 @@ export function createPanelLifecycle(config: PanelLifecycleConfig) {
         }
         continue;
       }
-      if (!(await config.sidebarDefaultOpen?.(name))) continue;
+      // A narrow screen never opens the drawer here, it only offers a dock
+      // button for it, so an earlier close (or one from a wide window) must
+      // not take the configured view's button away.
+      if (!narrow && !(await config.sidebarDefaultOpen?.(name))) continue;
       if (narrow) narrowTargets.set(slot, name);
       else await activateShow(name, true);
     }

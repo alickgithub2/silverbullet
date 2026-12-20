@@ -269,7 +269,11 @@ export async function moveDock(name: string, dock: string): Promise<void> {
   if (!meta) return;
   const before = await dockState.resolveDock(name, meta);
   await dockState.setDock(name, dock);
-  if (isWindowDock(before) || before === "modal") await lifecycle.hide(before);
+  if (isWindowDock(before) || before === "modal") {
+    // Explicit: on a narrow screen a plain hide would keep the old side's dock
+    // button pointing at a view that no longer lives there.
+    await lifecycle.hide(before, undefined, { recordIntent: true });
+  }
   if (isPageDock(before) || isPageDock(dock)) {
     await dockState.setOpen(name, isPageDock(dock));
     refreshPageSlots();
