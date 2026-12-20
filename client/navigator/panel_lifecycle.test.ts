@@ -759,3 +759,87 @@ test("docked reports the view an ignored one displaced", async () => {
     { slot: "bhs", view: "x", size: 240 },
   ]);
 });
+
+test("closing a side drawer on a narrow screen keeps its dock button and saved occupant", async () => {
+  const { config, getMeta } = makeConfig({ sidebarSlots: ["lhs"] });
+  mobile.isNarrowScreen.mockReturnValue(true);
+  getMeta.mockReturnValue({ dock: "lhs" });
+  const lc = createPanelLifecycle(config);
+
+  await lc.open("tree");
+  // A plain hide, as the panel's X button, Escape and the toggle command do.
+  await lc.hide("lhs");
+
+  expect(lc.current("lhs")).toBeUndefined();
+  expect(slots.hideSlot).toHaveBeenCalledWith("lhs");
+  expect(slots.setDockTarget).toHaveBeenCalledWith("lhs", "tree");
+  expect(slots.setDockTarget).not.toHaveBeenCalledWith("lhs");
+  expect(datastore.del).not.toHaveBeenCalledWith([
+    "navigator",
+    "docked",
+    "lhs",
+  ]);
+  expect(datastore.set).not.toHaveBeenCalledWith(
+    ["navigator", "tree", "open"],
+    false,
+  );
+});
+
+test("an explicit recordIntent close on a narrow screen still clears the dock button", async () => {
+  const { config, getMeta } = makeConfig({ sidebarSlots: ["lhs"] });
+  mobile.isNarrowScreen.mockReturnValue(true);
+  getMeta.mockReturnValue({ dock: "lhs" });
+  const lc = createPanelLifecycle(config);
+
+  await lc.open("tree");
+  await lc.hide("lhs", undefined, { recordIntent: true });
+
+  expect(slots.setDockTarget).toHaveBeenLastCalledWith("lhs");
+  expect(datastore.del).toHaveBeenCalledWith(["navigator", "docked", "lhs"]);
+});
+
+test("closing a side panel on a wide screen still records that it was closed", async () => {
+  const { config, getMeta } = makeConfig({ sidebarSlots: ["lhs"] });
+  getMeta.mockReturnValue({ dock: "lhs" });
+  const lc = createPanelLifecycle(config);
+
+  await lc.open("tree");
+  await lc.hide("lhs");
+
+  expect(slots.setDockTarget).toHaveBeenLastCalledWith("lhs");
+  expect(datastore.set).toHaveBeenCalledWith(
+    ["navigator", "tree", "open"],
+    false,
+  );
+});
+
+test("a configured-open left dock keeps its mobile button even after it was closed before", async () => {
+  const sidebarDefaultOpen = vi.fn(async () => false);
+  const { config, getMeta } = makeConfig({
+    sidebarSlots: ["lhs"],
+    getDefaultOpens: () => ["tree"],
+    sidebarDefaultOpen,
+  });
+  mobile.isNarrowScreen.mockReturnValue(true);
+  getMeta.mockReturnValue({ dock: "lhs" });
+  const lc = createPanelLifecycle(config);
+
+  await lc.restoreDocks();
+
+  expect(slots.setDockTarget).toHaveBeenCalledWith("lhs", "tree");
+  expect(slots.showSlot).not.toHaveBeenCalled();
+});
+
+test("a configured-open left dock that was closed stays closed on a wide screen", async () => {
+  const { config, getMeta } = makeConfig({
+    sidebarSlots: ["lhs"],
+    getDefaultOpens: () => ["tree"],
+    sidebarDefaultOpen: async () => false,
+  });
+  getMeta.mockReturnValue({ dock: "lhs" });
+  const lc = createPanelLifecycle(config);
+
+  await lc.restoreDocks();
+
+  expect(slots.showSlot).not.toHaveBeenCalled();
+});
