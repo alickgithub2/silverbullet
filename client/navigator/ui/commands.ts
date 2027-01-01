@@ -12,7 +12,7 @@ import {
   folderPrefix,
 } from "./phrase.ts";
 import { defaultSegmentIndex } from "./segments.ts";
-import { createTreeCommands } from "./tree_commands.ts";
+import { createTreeCommands, handBackFocus } from "./tree_commands.ts";
 
 type TreeClick =
   | { kind: "expand" | "open-folder" }
@@ -334,7 +334,7 @@ export function createCommands({
     // selection -- unless the click opens something, which takes focus
     // itself: grabbing the filter first only flashes it.
     const click = view && treeClick(view, node);
-    if (!click || click.kind === "expand") inputRef.current?.focus();
+    if (!click || click.kind === "expand") handBackFocus(inputRef.current);
     setSelectedPath(node.path);
     void selectTreeNode(node);
   }
