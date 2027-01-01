@@ -5,10 +5,22 @@ import {
   planMove,
   withExpanded,
 } from "../../../plug-api/ui/tree_model.ts";
+import { shouldFocusModalFilter } from "../../lib/mobile.ts";
 import type { NavigatorEngine } from "./engine.ts";
 import { expansionKey } from "./expansion.ts";
 import type { DerivedView } from "./hooks/use_derived.ts";
 import type { ActiveView, PanelSetters, SharedRefs } from "./panel.ts";
+
+/**
+ * Hands focus back to the panel's filter input after a pointer gesture on the
+ * tree blurred it. On a touch screen a focus made inside a tap raises the
+ * on-screen keyboard, which would cover the tree the user is browsing, so
+ * there it only happens when a keyboard is already in use -- the same rule as
+ * a modal's filter (see `shouldFocusModalFilter`).
+ */
+export function handBackFocus(input: HTMLInputElement | null | undefined) {
+  if (shouldFocusModalFilter()) input?.focus();
+}
 
 /**
  * What tree mode does to the tree itself: the expansion set (persisted per
@@ -48,8 +60,9 @@ export function createTreeCommands({
   function toggleExpanded(path: string) {
     // Tree rows are drag sources, so they are exempt from the panel-wide
     // mousedown suppression (see NavRoot); a chevron click blurs the input,
-    // and this hands it back. A no-op for the keyboard path.
-    inputRef.current?.focus();
+    // and this hands it back (not on a touch screen without a keyboard, see
+    // `handBackFocus`). A no-op for the keyboard path.
+    handBackFocus(inputRef.current);
     // Filtering force-expands every pruned folder; a manual toggle in that
     // state would just be overridden on the next render, so skip it (and the
     // datastore write) rather than have it silently do nothing visible.
@@ -80,7 +93,7 @@ export function createTreeCommands({
 
   function setAllFoldersExpanded(open: boolean) {
     if (!view || !treeDisplay || treeFiltering) return;
-    inputRef.current?.focus();
+    handBackFocus(inputRef.current);
     const paths = allFolderPaths(treeDisplay.tree);
     expandedDirty.current = true;
     setExpanded((prev) => {
@@ -101,7 +114,7 @@ export function createTreeCommands({
     targetFolder: string,
   ): Promise<string | undefined> {
     // The drag's own mousedown blurred the input (same exemption as above).
-    inputRef.current?.focus();
+    handBackFocus(inputRef.current);
     if (!view || !treeDisplay) return;
     const plan = planMove(
       treeDisplay.tree,
@@ -137,7 +150,7 @@ export function createTreeCommands({
     anchorPath: string,
     position: "before" | "after",
   ) {
-    inputRef.current?.focus();
+    handBackFocus(inputRef.current);
     if (!view || !treeDisplay) return;
     const separator = view.meta.hierarchy.separator;
     const split = (path: string) => splitPath(path, separator);
