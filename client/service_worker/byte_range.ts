@@ -78,12 +78,24 @@ export function parseByteRange(
   };
 }
 
+export const HTML_FILE_CSP =
+  "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
+
+function isHtmlContentType(contentType: string): boolean {
+  const ct = (contentType ?? "").split(";")[0].trim().toLowerCase();
+  return ct === "text/html" || ct === "application/xhtml+xml";
+}
+
 function localFileHeaders(meta: FileMeta): Headers {
   const headers = new Headers(fileMetaToHeaders(meta));
   headers.set("Accept-Ranges", "bytes");
   if (!isInlineFileContentType(meta.contentType)) {
     headers.set("Content-Disposition", "attachment");
     headers.set("X-Content-Type-Options", "nosniff");
+  }
+  if (isHtmlContentType(meta.contentType)) {
+    // Same as the server: an opened .html file runs in an opaque origin.
+    headers.set("Content-Security-Policy", HTML_FILE_CSP);
   }
   return headers;
 }

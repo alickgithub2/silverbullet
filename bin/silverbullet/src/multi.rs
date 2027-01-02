@@ -122,9 +122,26 @@ impl MultiStackExtension for NoExtension {}
 pub type ExtensionsFactory =
     Arc<dyn Fn(&Path) -> Result<Box<dyn MultiStackExtension>, String> + Send + Sync>;
 
-/// The factory for the standalone Server.
+/// The standalone Server with folder mounts on (`SB_FOLDER_MOUNTS=1`).
+pub struct FolderMountsExtension;
+
+impl MultiStackExtension for FolderMountsExtension {
+    fn access(&self) -> Arc<dyn AccessExtension> {
+        Arc::new(crate::folder_mounts::FolderMounts)
+    }
+}
+
+/// The factory for the standalone Server. Folder mounts are opt-in through
+/// `SB_FOLDER_MOUNTS`; without it this is upstream's `NoExtension`.
 pub fn no_extensions() -> ExtensionsFactory {
-    Arc::new(|_| Ok(Box::new(NoExtension)))
+    Arc::new(|_| {
+        if crate::folder_mounts::enabled_from_env() {
+            tracing::info!("Folder mounts enabled (SB_FOLDER_MOUNTS)");
+            Ok(Box::new(FolderMountsExtension))
+        } else {
+            Ok(Box::new(NoExtension))
+        }
+    })
 }
 
 /// Build the full multi-space serving stack from `source`.

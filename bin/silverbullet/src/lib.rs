@@ -9,6 +9,7 @@ pub mod boot;
 pub mod cli;
 pub mod config;
 pub mod embed;
+pub mod folder_mounts;
 mod legacy_env;
 pub mod multi;
 pub(crate) mod publish;
