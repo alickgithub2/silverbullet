@@ -574,7 +574,26 @@ fn file_response_builder(
             .header(axum::http::header::CONTENT_DISPOSITION, "attachment")
             .header(axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff");
     }
+    if !force_octet_stream && is_html_content_type(real_content_type) {
+        builder = builder.header(
+            axum::http::header::CONTENT_SECURITY_POLICY,
+            HTML_FILE_CSP,
+        );
+    }
     builder
+}
+
+/// What a space's `.html` file gets when opened directly: it still renders
+/// and its scripts run, but in an opaque origin, so it can't act with the
+/// viewer's session on this server (it may have come from another member,
+/// or from a mounted folder).
+pub(crate) const HTML_FILE_CSP: &str =
+    "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
+
+fn is_html_content_type(content_type: &str) -> bool {
+    let lowered = content_type.trim().to_ascii_lowercase();
+    let ct = lowered.split(';').next().unwrap_or("").trim();
+    matches!(ct, "text/html" | "application/xhtml+xml")
 }
 
 /// Set the `X-*` file-metadata headers the client reads off `/.fs` responses.
@@ -2701,6 +2720,10 @@ mod tests {
             .unwrap();
         assert_eq!(html_resp.status(), StatusCode::OK);
         assert!(html_resp.headers().get("Content-Disposition").is_none());
+        assert_eq!(
+            html_resp.headers().get("Content-Security-Policy").unwrap(),
+            HTML_FILE_CSP
+        );
         assert!(html_resp.headers().get("X-Content-Type-Options").is_none());
 
         let png_resp = app

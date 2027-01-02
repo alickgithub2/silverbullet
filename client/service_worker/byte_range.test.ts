@@ -1,6 +1,10 @@
 import type { FileMeta } from "@silverbulletmd/silverbullet/type/index";
 import { expect, test } from "vitest";
-import { buildLocalFileResponse, parseByteRange } from "./byte_range.ts";
+import {
+  buildLocalFileResponse,
+  HTML_FILE_CSP,
+  parseByteRange,
+} from "./byte_range.ts";
 
 const textEncoder = new TextEncoder();
 
@@ -228,4 +232,21 @@ test("HTML partial content remains inline", () => {
 
   expect(response.headers.get("Content-Disposition")).toBeNull();
   expect(response.headers.get("X-Content-Type-Options")).toBeNull();
+});
+
+test("sandboxes local HTML files opened directly", () => {
+  const html = buildLocalFileResponse(
+    fileMeta("page.html", 4, "text/html"),
+    bytes("<p/>"),
+    new Request("http://local/.fs/page.html"),
+  );
+  expect(html.headers.get("Content-Security-Policy")).toBe(HTML_FILE_CSP);
+  expect(html.headers.get("Content-Disposition")).toBeNull();
+
+  const png = buildLocalFileResponse(
+    fileMeta("pic.png", 4, "image/png"),
+    bytes("\x89PNG"),
+    new Request("http://local/.fs/pic.png"),
+  );
+  expect(png.headers.get("Content-Security-Policy")).toBeNull();
 });
