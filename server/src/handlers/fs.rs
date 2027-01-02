@@ -2722,7 +2722,7 @@ mod tests {
         assert!(html_resp.headers().get("Content-Disposition").is_none());
         assert_eq!(
             html_resp.headers().get("Content-Security-Policy").unwrap(),
-            HTML_FILE_CSP
+            crate::handlers::fs::HTML_FILE_CSP
         );
         assert!(html_resp.headers().get("X-Content-Type-Options").is_none());
 
